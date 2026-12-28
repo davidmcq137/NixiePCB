@@ -101,7 +101,7 @@ def part(name, ref, val, x, y, nets, rot=0, stub=2.54, bom=True, dy=None):
         d = dy or (2.8 if small else 3.3); ra, va, vj = (x, min(ys)-d), (x, max(ys)+d), ""
     o_n = len(o)
     place(lid, ref, val, x, y, rot, ra, va, f'\t\t(property "LCSC" "{lc}" (at {f(x)} {f(y)} 0) {eff(True)})\n' if lc else "", bom=bom, fp=fp, vjust=vj)
-    if rot % 180: o[o_n] = re.sub(r'(\(property "(?:Reference|Value)" "[^"]*" \(at \S+ \S+ )\d+\)', lambda m: m.group(1)+("90)" if vert else "0)"), o[o_n])
+    if rot % 180: o[o_n] = re.sub(r'(\(property "(?:Reference|Value)" "[^"]*" \(at \S+ \S+ )\d+\)', lambda m: m.group(1)+("90)" if vert or len(ps) > 3 else "0)"), o[o_n])
     assert set(nets) == set(ps), (ref, "pins not covered:", set(ps) ^ set(nets))
     done = {}
     for k, (px, py, a) in ps.items():
@@ -194,10 +194,14 @@ for i, nt in enumerate(("SDA", "SCL")): res(f"R{33+i}", "4.7k", 528+i*18, 134, "
 box(416, 176, 586, 226, "Knob")
 part("PZ254V-11-05P", "J3", "Rotary Encoder", 452, 202, {"1":"ENC_A","2":"GND","3":"ENC_B","4":"GND","5":"ENC_BTN"}, stub=5.08)
 for i, nt in enumerate(("ENC_A", "ENC_B", "ENC_BTN")): res(f"R{30+i}", "10k", 500+i*18, 200, "+3V3", nt)
+box(480, 230, 586, 288, "Sensor connector")
+part("SM04B-SRSS-TB", "J5", "STEMMA QT", 516, 254, {"1":"GND","2":"+3V3","3":"SDA","4":"SCL","5":"GND","6":"GND"}, 90, stub=5.08, dy=5)
+cap("C15", "100nF", 560, 252, "+3V3")
+text("Qwiic / STEMMA QT, 3.3 V I2C, shared with the clock chip.\\nFor a BME280 or similar on a short cable outside the case.", 484, 276)
 for i in range(4): part("ct:MountingHole", f"H{i+1}", "M3", 430+i*14, 240, {}, bom=False)
 
 L = [(BL if l[:3] == "jlc" else CT)[l.split(":", 1)[1]].replace(f'(symbol "{l.split(":", 1)[1]}"', f'(symbol "{l}"', 1) for l in sorted(used)]
-open(PROJ+".kicad_sch", "w").write(f'(kicad_sch\n\t(version 20250114)\n\t(generator "make_sch")\n\t(generator_version "9.0")\n\t(uuid "{ROOT}")\n\t(paper "User" 612 312)\n'
+open(PROJ+".kicad_sch", "w").write(f'(kicad_sch\n\t(version 20250114)\n\t(generator "make_sch")\n\t(generator_version "9.0")\n\t(uuid "{ROOT}")\n\t(paper "User" 612 346)\n'
   '\t(title_block (title "Nixie clock processor board, ESP32-S3") (date "2026-12-27") (rev "A") (comment 1 "Replaces Nixie Controller Rev B (Photon 2)"))\n'
   '\t(lib_symbols\n' + "\n".join(L) + "\n\t)\n" + "\n".join(o) + '\n\t(sheet_instances (path "/" (page "1")))\n)\n')
 for k, d in (("sym", "kicad_sym"), ("fp", "pretty")):

@@ -19,7 +19,7 @@ PLACE = {
  "U3":(34,34.5,270), "C9":(38,27.8,0), "R16":(22,26.6,0), "R12":(22,28.8,180), "R13":(22,31,180), "R14":(22,33.2,180), "R15":(22,35.4,180),
  "R8":(43,30,0), "R9":(43,32.5,0), "R10":(43,35,0), "R11":(43,37.5,0),
  # power
- "D1":(22.5,39.2,180), "C1":(22.5,42.6,0), "D2":(25.5,53,270), "C2":(28.2,46.05,180), "U2":(33,47,0), "L1":(38.2,46,180), "C3":(43.8,44.8,0), "C4":(43.8,47.4,0),
+ "D1":(22.5,39.9,180), "C1":(22.5,43.2,0), "D2":(25.5,53,270), "C2":(28.2,46.05,180), "U2":(33,47,0), "L1":(38.2,46,180), "C3":(43.8,44.8,0), "C4":(43.8,47.4,0),
  "R1":(33.3,50.4,180), "R2":(29.5,50.4,180),
  # USB
  "U6":(38,55.8,0), "C5":(33.3,55.8,90), "R3":(32.6,59.6,180), "R4":(43,59.6,0),
@@ -27,6 +27,8 @@ PLACE = {
  "R30":(20,49,180), "R31":(20,54.08,180), "R32":(20,59.16,180),
  # real-time clock
  "U5":(62,37,90), "C14":(68,38.6,90), "R33":(56,35.2,0), "R34":(56,37.6,0), "BT1":(64,59,0),
+ # sensor connector, facing out of the right edge
+ "J5":(86.7,46,90), "C15":(80.5,46,90),
  # watchdog
  "U4":(28,11.6,0), "C12":(20.6,8.6,180), "D4":(25.4,4.6,180), "R21":(31,3.4,0), "R22":(33.4,5.6,0), "C11":(36.4,8.8,0),
  "Q1":(40.5,22.3,180), "R17":(44.6,24.2,180), "R18":(37,19.2,0), "C10":(36,21.8,180), "D3":(31.5,23.5,180), "R19":(32,21.4,0), "R20":(32,19.2,180), "R23":(26,18.4,90), "R24":(20.5,18.8,90), "LED2":(20.5,22.6,90),
@@ -101,13 +103,14 @@ if mode == "place":
         net = p.GetNetname(); ref = p.GetParentFootprint().GetReference()
         if net not in ("GND", "+3V3") or p.GetAttribute() != P.PAD_ATTRIB_SMD or (ref == "U1" and p.GetNumber() == "41"): continue
         c = ((r[0]+r[2])/2, (r[1]+r[3])/2); best = None; fc = p.GetParentFootprint().GetPosition(); fc = (M(fc.x)-OX, M(fc.y)-OY)
+        near = [(o, b) for o, b in pads if gap(c, b) < 6]   # nothing further away can matter
         for i in range(-30, 31):
             for j in range(-30, 31):
                 q = (c[0]+i*.1, c[1]+j*.1); g = gap(q, r)
                 if g < .4 or g > 2 or not (.9 < q[0] < W-.9 and .9 < q[1] < H-.9) or (45.6 < q[0] < 78.4 and q[1] < 7.1) or (4.5 < q[0] < 13.9 and 8.7 < q[1] < 19.3): continue
-                if any(gap(q, b) < (.52 if o.GetNetname() != net else .35) for o, b in pads) or any(math.hypot(q[0]-x, q[1]-y) < .85 for x, y in vias) or any(math.hypot(q[0]-x, q[1]-y) < .75 for x, y in runs): continue
+                if any(gap(q, b) < (.52 if o.GetNetname() != net else .35) for o, b in near) or any(math.hypot(q[0]-x, q[1]-y) < .85 for x, y in vias) or any(math.hypot(q[0]-x, q[1]-y) < .75 for x, y in runs): continue
                 line_ = [(c[0]+(q[0]-c[0])*k/20, c[1]+(q[1]-c[1])*k/20) for k in range(21)]
-                if any(gap(z, b) < .4 for z in line_ for o, b in pads if o.GetNetname() != net): continue
+                if any(gap(z, b) < .4 for z in line_ for o, b in near if o.GetNetname() != net): continue
                 d = g + (.25 if i and j else 0) + .02*math.hypot(q[0]-fc[0], q[1]-fc[1]) * (-1 if ref[0] in "RCDQ" else 1)
                 if best is None or d < best[0]: best = (d, q, line_)
         if not best: miss.append(f"{ref}.{p.GetNumber()}"); continue
@@ -148,6 +151,7 @@ else:
     text("RESET", 82, 24.4, .9); text("BOOT", 82, 32.4, .9); text("USB", 45.6, 67.5, .9); text("TRIPPED", 20.5, 25, .8)
     text("NIXIE ESP32-S3 REV A", 58, 45.6, 1.2)
     text("CR2032", 64, 59, 1.2)
+    text("SENSOR", 84.5, 41.4, .9); text("STEMMA QT 3.3V", 81.8, 50.6, .8)
     text("+", 45.8, 55.6, 1.5); text("-", 82.2, 55.6, 1.5)
     crt = {f.GetReference(): box(f.GetCourtyard(P.F_CrtYd).BBox()) for f in bd.GetFootprints()}
     bad = []
