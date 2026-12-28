@@ -1,0 +1,8 @@
+# KiCad caches, local view settings, automatic backups and lock files
+fp-info-cache
+*.kicad_prl
+*-backups/
+*-bak
+*.bak
+~*.lck
+_autosave-*
