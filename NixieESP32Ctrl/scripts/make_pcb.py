@@ -19,8 +19,8 @@ PLACE = {
  "U3":(34,34.5,270), "C9":(38,27.8,0), "R16":(22,26.6,0), "R12":(22,28.8,180), "R13":(22,31,180), "R14":(22,33.2,180), "R15":(22,35.4,180),
  "R8":(43,30,0), "R9":(43,32.5,0), "R10":(43,35,0), "R11":(43,37.5,0),
  # power
- "D1":(22.5,39.9,180), "C1":(22.5,43.2,0), "D2":(25.5,53,270), "C2":(28.2,46.05,180), "U2":(33,47,0), "L1":(38.2,46,180), "C3":(43.8,44.8,0), "C4":(43.8,47.4,0),
- "R1":(33.3,50.4,180), "R2":(29.5,50.4,180),
+ "J6":(24,65.7,0), "D1":(25.6,59.7,180), "C1":(22.5,43.2,0), "D2":(25.5,53,270), "D6":(29.7,54.8,270), "C17":(33.8,51.4,0), "C2":(33,49.2,0), "U2":(33,46.6,270),
+ "C16":(33.7,43.9,0), "L1":(38.2,46,180), "C3":(43.8,44.8,0), "C4":(43.8,47.4,0), "R35":(30.9,61.6,0),
  # USB
  "U6":(38,55.8,0), "C5":(33.3,55.8,90), "R3":(32.6,59.6,180), "R4":(43,59.6,0),
  # knob
@@ -34,7 +34,7 @@ PLACE = {
  "Q1":(40.5,22.3,180), "R17":(44.6,24.2,180), "R18":(37,19.2,0), "C10":(36,21.8,180), "D3":(31.5,23.5,180), "R19":(32,21.4,0), "R20":(32,19.2,180), "R23":(26,18.4,90), "R24":(20.5,18.8,90), "LED2":(20.5,22.6,90),
  # trip outputs
  "C13":(37.5,13.4,0), "D5":(37.8,16,0), "R25":(41.8,13.4,0), "Q2":(46.2,14.6,180), "R26":(42.2,15.8,0), "R27":(44.4,19,0), "R28":(48.4,19,0),
- "U7":(14.6,14,180), "R29":(17,10.3,0),
+ "U7":(14.6,14,180), "R36":(10.8,10,0), "R29":(17,10.3,0),
 }
 def netlist(p):
     st = [[]]
@@ -64,7 +64,7 @@ if mode == "place":
     ds = bd.GetDesignSettings(); ds.SetBoardThickness(mm(1.6)); ds.m_MinClearance = mm(0.15); ds.m_TrackMinWidth = mm(0.15); ds.m_ViasMinSize = mm(0.5); ds.m_MinThroughDrill = mm(0.3); ds.m_CopperEdgeClearance = mm(0.3)
     ns = ds.m_NetSettings; nc = ns.GetDefaultNetclass(); nc.SetClearance(mm(0.18)); nc.SetTrackWidth(mm(0.25)); nc.SetViaDiameter(mm(0.6)); nc.SetViaDrill(mm(0.3))
     pw = P.NETCLASS("Power"); pw.SetClearance(mm(0.18)); pw.SetTrackWidth(mm(PWR_W)); pw.SetViaDiameter(mm(0.6)); pw.SetViaDrill(mm(0.3)); ns.SetNetclass("Power", pw)
-    for n in ("+5V", "+5V_NIXIE", "VBUS", "/SW"): ns.SetNetclassPatternAssignment(n, "Power")
+    for n in ("+12V", "VIN", "+5V_NIXIE", "VBUS", "/SW"): ns.SetNetclassPatternAssignment(n, "Power")
     bd.SetLayerType(I1, P.LT_POWER); bd.SetLayerType(I2, P.LT_POWER)
     pin = {}
     for n in kids(kids(nl, "nets")[0], "net"):
@@ -86,10 +86,10 @@ if mode == "place":
         fp.Reference().SetTextSize(P.VECTOR2I(mm(.8), mm(.8))); fp.Reference().SetTextThickness(mm(.13)); fp.Reference().SetLayer(P.F_SilkS)
         if ref[0] == "H": fp.Reference().SetVisible(False)
     c = P.PCB_SHAPE(bd); c.SetShape(P.SHAPE_T_RECT); c.SetStart(V(0, 0)); c.SetEnd(V(W, H)); c.SetLayer(P.Edge_Cuts); c.SetWidth(mm(.1)); bd.Add(c)
-    rule_area(bd, "ANTENNA", 46, 0, 78, 6.6); rule_area(bd, "HV_ISOLATION", 5, 9.2, 13.4, 18.8, True)
+    rule_area(bd, "ANTENNA", 46, 0, 78, 6.6)
     zone(bd, "GND", I1, FULL); zone(bd, "+3V3", I2, FULL)
     # buck converter copper, kept short and wide
-    zone(bd, "/SW", F, [(33.9,45.3),(37.1,45.3),(37.1,46.7),(35.2,46.7),(35.2,46.4),(33.9,46.4)], 5, True)
+    zone(bd, "/SW", F, [(33.8,46.3),(34.95,46.3),(34.95,44.4),(34.0,44.4),(34.0,43.4),(35.2,43.4),(35.2,44.9),(36.9,44.9),(36.9,47.1),(35.2,47.1),(35.2,46.9),(33.8,46.9)], 5, True)
     zone(bd, "+3V3", F, [(39.3,43.8),(43.6,43.8),(43.6,48.4),(39.3,48.4)], 5, True)
     for y in (44.3, 47.9): [via(bd, "+3V3", x, y) for x in (40.2, 41.2)]
     # ground vias under the processor
@@ -107,7 +107,7 @@ if mode == "place":
         for i in range(-30, 31):
             for j in range(-30, 31):
                 q = (c[0]+i*.1, c[1]+j*.1); g = gap(q, r)
-                if g < .4 or g > 2 or not (.9 < q[0] < W-.9 and .9 < q[1] < H-.9) or (45.6 < q[0] < 78.4 and q[1] < 7.1) or (4.5 < q[0] < 13.9 and 8.7 < q[1] < 19.3): continue
+                if g < .4 or g > 2 or not (.9 < q[0] < W-.9 and .9 < q[1] < H-.9) or (45.6 < q[0] < 78.4 and q[1] < 7.1): continue
                 if any(gap(q, b) < (.52 if o.GetNetname() != net else .35) for o, b in near) or any(math.hypot(q[0]-x, q[1]-y) < .85 for x, y in vias) or any(math.hypot(q[0]-x, q[1]-y) < .75 for x, y in runs): continue
                 line_ = [(c[0]+(q[0]-c[0])*k/20, c[1]+(q[1]-c[1])*k/20) for k in range(21)]
                 if any(gap(z, b) < .4 for z in line_ for o, b in near if o.GetNetname() != net): continue
@@ -134,7 +134,7 @@ else:
         for j in range(1, 10):
             for ddx, ddy in ((0,0),(1,0),(0,1),(-1,0),(0,-1),(1.5,1.5),(-1.5,-1.5)):
                 p = (i*7-.5+ddx, j*7+ddy)
-                if not (1.5 < p[0] < W-1.5 and 1.5 < p[1] < H-1.5) or (45 < p[0] < 79 and p[1] < 7.6) or (4 < p[0] < 14.4 and 8.2 < p[1] < 19.8) or any(math.hypot(p[0]-x, p[1]-y) < 4.2 for x in (4,86) for y in (4,66)): continue
+                if not (1.5 < p[0] < W-1.5 and 1.5 < p[1] < H-1.5) or (45 < p[0] < 79 and p[1] < 7.6) or any(math.hypot(p[0]-x, p[1]-y) < 4.2 for x in (4,86) for y in (4,66)): continue
                 if any(b[0]-.3 < p[0] < b[2]+.3 and b[1]-.3 < p[1] < b[3]+.3 for b, _ in cu) or any(far(p, a, b) < r+.6 for a, b, r in segs): continue
                 via(bd, "GND", *p); n += 1; break
     # part labels: nearest free spot beside each part
@@ -147,7 +147,8 @@ else:
         e = P.PCB_TEXT(bd); e.SetText(s); e.SetPosition(V(x, y)); e.SetLayer(layer); e.SetTextSize(P.VECTOR2I(mm(size), mm(size))); e.SetTextThickness(mm(size*.15)); e.SetTextAngle(ANG(rot)); bd.Add(e); busy.append(box(e.GetBoundingBox(), .1)) if layer == P.F_SilkS else e.SetMirrored(True)
     for i, s in enumerate(("OptoEn", "FFStr", "Data", "FFClk", "+5V", "GND")): text(s, 9.8, 28+i*2.54, .9)
     for i, s in enumerate(("A", "GND", "B", "GND", "Btn")): text(s, 11, 49+i*2.54, .9)
-    text("MAIN BOARD", 5, 34.35, 1, 90); text("KNOB", 7.6, 54.08, 1, 90); text("HV ENABLE", 7.5, 19.9, .8); text("LOW VOLTAGE ONLY", 8.4, 21.4, .8)
+    text("MAIN BOARD", 5, 34.35, 1, 90); text("KNOB", 7.6, 54.08, 1, 90); text("HV SHUTDOWN", 7.5, 19.9, .8); text("SHDN", 3.9, 12.73, .8); text("GND", 4.2, 15.27, .8); text("LOW VOLTAGE ONLY", 8.4, 21.4, .8)
+    text("12V IN", 14.2, 65.7, 1); text("+", 28.9, 65.7, 1.3); text("-", 19.2, 65.7, 1.3)
     text("RESET", 82, 24.4, .9); text("BOOT", 82, 32.4, .9); text("USB", 45.6, 67.5, .9); text("TRIPPED", 20.5, 25, .8)
     text("NIXIE ESP32-S3 REV A", 58, 45.6, 1.2)
     text("CR2032", 64, 59, 1.2)

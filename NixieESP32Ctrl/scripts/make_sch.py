@@ -12,7 +12,7 @@ I, O, P, PO, B, X = "input", "output", "power_in", "power_out", "bidirectional",
 def T(**k): return {p: t for t, ps in k.items() for p in ps.split()}
 TYPES = {
  "ESP32-S3-WROOM-1": {**{str(i): B for i in range(4, 40)}, "1": P, "2": P, "3": I, "40": P, "41": P},
- "TLV62569DBVR": T(input="1 5", power_in="2 4", output="3"),
+ "AP63203WU-7": T(input="1 2", power_in="3 4", output="5", passive="6"),
  "SN74AHCT125DR": T(input="1 2 4 5 9 10 12 13", tri_state="3 6 8 11", power_in="7 14"),
  "74HC4060D,653": T(input="11 12", output="1 2 3 4 5 6 7 9 10 13 14 15", power_in="8 16"),
  "DS3231MZ+": T(open_collector="1 3", power_in="2 5", bidirectional="4 7", input="8", passive="6"),
@@ -47,7 +47,7 @@ def custom(name, ref, pins, gfx, power=False, fp=""):
       f'\t\t(symbol "{name}_0_1" {gfx})\n\t\t(symbol "{name}_1_1"\n{PT}\n\t\t)\n\t)')
     PINS["ct:"+name] = {p[0]: (p[3], p[4], p[5]) for p in pins}
 line = lambda *p: "(polyline (pts " + " ".join(f"(xy {a} {b})" for a, b in p) + ") (stroke (width 0) (type default)) (fill (type none)))"
-UP = ("+5V", "+3V3", "+5V_NIXIE", "VBUS")
+UP = ("+12V", "VIN", "+3V3", "+5V_NIXIE", "VBUS")
 for r in UP: custom(r, "#PWR", [("1", r, P, 0, 0, 90)], line((0,0),(0,2.54))+line((-.76,1.27),(0,2.54),(.76,1.27)), True)
 custom("GND", "#PWR", [("1", "GND", P, 0, 0, 270)], line((0,0),(0,-1.27),(1.27,-1.27),(0,-2.54),(-1.27,-1.27),(0,-1.27)), True)
 custom("PWR_FLAG", "#FLG", [("1", "pwr", PO, 0, 0, 90)], line((0,0),(0,1.27),(-1,1.9),(0,2.54),(1,1.9),(0,1.27)), True)
@@ -95,7 +95,8 @@ def part(name, ref, val, x, y, nets, rot=0, stub=2.54, bom=True, dy=None):
     if len(ps) > 3 and lid[:4] == "jlc:":   # clear the drawn body, not just the pins
         for a in re.findall(r'\(rectangle\s*\(start \S+ (\S+)\)\s*\(end \S+ (\S+)\)', BL[name]): ys = ys + [y-float(v) for v in a]
     small = len(ps) <= 2; vert = small and len(ps) == 2 and abs(ps["1"][0]-ps["2"][0]) < .1 if "1" in ps and len(ps) == 2 else False
-    if vert: ra, va, vj = (x+2.8, y-1.3), (x+2.8, y+1.3), "left"
+    if name in ("B2B-XH-A", "PZ254V-11-02P"): ra, va, vj = (x+8, y-1.3), (x+8, y+1.3), "left"
+    elif vert: ra, va, vj = (x+2.8, y-1.3), (x+2.8, y+1.3), "left"
     elif len(ps) == 3: ra, va, vj = (x+7, y-1.3), (x+7, y+1.3), "left"
     else:
         d = dy or (2.8 if small else 3.3); ra, va, vj = (x, min(ys)-d), (x, max(ys)+d), ""
@@ -128,17 +129,19 @@ def capn(ref, v, x, y, a, b): part(C[v], ref, v, x, y, {"1": a, "2": b}, 0)
 def dio(name, ref, v, x, y, A, K): part(name, ref, v, x, y, by_name(name, {"A": A, "K": K}))
 
 # Power
-box(8, 8, 206, 84, "Power: nixie board 5 V or USB in, 3.3 V out")
-part("PZ254V-11-06P", "J2", "Main Board", 38, 34, {"1":"OPTO_OUT","2":"STR_OUT","3":"DATA_OUT","4":"CLK_OUT","5":"+5V_NIXIE","6":"GND"}, stub=5.08)
-dio("SS34_C8678", "D1", "SS34", 66, 28, "+5V_NIXIE", "+5V"); dio("SS34_C8678", "D2", "SS34", 66, 46, "VBUS", "+5V")
-cap("C1", "22uF", 84, 36, "+5V_NIXIE"); cap("C2", "10uF", 98, 36, "+5V")
-part("TLV62569DBVR", "U2", "TLV62569DBVR", 134, 36, by_name("TLV62569DBVR", {"EN":"+5V","GND":"GND","SW":"SW","VIN":"+5V","FB":"FB"}))
-part("FXL0420-2R2-M", "L1", "2.2uH", 158, 26, {"1":"SW","2":"+3V3"})
-res("R1", "68k", 158, 42, "+3V3", "FB"); res("R2", "15k", 158, 68, "FB", "GND")
-cap("C3", "22uF", 176, 46, "+3V3"); cap("C4", "22uF", 192, 46, "+3V3")
-for i, r in enumerate(("+5V_NIXIE", "VBUS", "+5V", "+3V3", "GND")):
-    p = (sn(24+M+i*24), sn(72+M)); power("PWR_FLAG", p); q = (p[0]+7.62, p[1]); wire(p, q); power(r, q)
-text("D1 and D2 stop USB and the nixie board feeding each other.\\n3.3 V = 0.6 V x (1 + R1/R2) = 3.32 V", 70, 56)
+box(8, 8, 206, 84, "Power: clock's 12 V or USB in, 3.3 V out")
+part("PZ254V-11-06P", "J2", "Main Board", 32, 32, {"1":"OPTO_OUT","2":"STR_OUT","3":"DATA_OUT","4":"CLK_OUT","5":"+5V_NIXIE","6":"GND"}, stub=5.08)
+part("B2B-XH-A", "J6", "12V IN", 32, 59, {"1":"+12V","2":"GND"}, stub=5.08)
+dio("SS34_C8678", "D1", "SS34", 66, 28, "+12V", "VIN"); dio("SS34_C8678", "D2", "SS34", 66, 46, "VBUS", "VIN")
+cap("C1", "22uF", 52, 32, "+5V_NIXIE"); cap("C2", "10uF", 86, 36, "VIN"); cap("C17", "10uF", 100, 36, "VIN")
+part("SMAJ15A-C148216", "D6", "SMAJ15A", 114, 36, {"1":"VIN","2":"GND"}, vrot("SMAJ15A-C148216"))
+part("AP63203WU-7", "U2", "AP63203WU-7", 142, 36, by_name("AP63203WU-7", {"EN":"VIN","GND":"GND","SW":"SW","VIN":"VIN","FB":"+3V3","BST":"BST"}))
+capn("C16", "100nF", 168, 20, "BST", "SW"); part("FXL0420-4R7-M", "L1", "4.7uH", 168, 36, {"1":"SW","2":"+3V3"})
+res("R35", "5.1k", 62, 61, "VBUS", "GND")
+cap("C3", "22uF", 184, 46, "+3V3"); cap("C4", "22uF", 197, 46, "+3V3")
+for i, r in enumerate(("+5V_NIXIE", "+12V", "VBUS", "VIN", "+3V3", "GND")):
+    p = (sn(20+M+i*22), sn(76+M)); power("PWR_FLAG", p); q = (p[0]+7.62, p[1]); wire(p, q); power(r, q)
+text("D1 and D2 stop USB and the 12 V feeding each other. R35 drains\\nleakage from USB's supply pin. D6 limits plug-in surges.\\nJ2's 5 V powers only the buffer and watchdog.", 88, 57)
 
 # USB
 box(210, 8, 412, 84, "USB-C: programming and rescue")
@@ -182,9 +185,9 @@ box(416, 8, 586, 100, "Trip: restart the processor, shut off the high voltage")
 capn("C13", "1uF", 436, 32, "WD_TRIP", "RST_EDGE"); dio("1N4148W_C81598", "D5", "1N4148W", 440, 50, "GND", "RST_EDGE"); res("R25", "1k", 474, 32, "RST_EDGE", "RST_B", True); res("R26", "10k", 474, 50, "RST_B", "GND")
 part("MMBT3904-C20526", "Q2", "MMBT3904", 504, 40, by_name("MMBT3904-C20526", {"B":"RST_B","E":"GND","C":"EN"}))
 res("R27", "10k", 440, 76, "WD_TRIP", "TRIP_SENSE", True); res("R28", "15k", 474, 84, "TRIP_SENSE", "GND")
-res("R29", "1k", 548, 28, "+5V_NIXIE", "HV_LED_A", True); part("EL357N", "U7", "EL357N", 548, 46, {"1":"HV_LED_A","2":"WD_TRIP","3":"HV_EN_B","4":"HV_EN_A"}, stub=5.08)
-part("PZ254V-11-02P", "J4", "HV Enable", 552, 70, {"1":"HV_EN_A","2":"HV_EN_B"}, stub=5.08)
-text("J4 is an isolated contact: closed = high voltage allowed.\\nIt opens on a trip or if the 5 V fails. Provisional until\\nthe 170 V supply's enable input is known.", 506, 84)
+res("R29", "1k", 548, 28, "+5V_NIXIE", "HV_LED_A", True); part("EL357N", "U7", "EL357N", 548, 46, {"1":"HV_LED_A","2":"WD_TRIP","3":"GND","4":"HV_SHDN"}, stub=5.08)
+part("PZ254V-11-02P", "J4", "HV Shutdown", 552, 70, {"1":"HV_SHDN","2":"GND"}, stub=5.08); res("R36", "10k", 516, 66, "+12V", "HV_SHDN")
+text("J4 goes to SHDN and GND on the 170 V supply (high = off).\\nU7 holds SHDN low while all is well. On a trip, or if the 5 V\\nfails, U7 lets go and R36 pulls SHDN up to 12 V.", 506, 84)
 
 # Clock and knob
 box(416, 104, 586, 172, "Real-time clock")
