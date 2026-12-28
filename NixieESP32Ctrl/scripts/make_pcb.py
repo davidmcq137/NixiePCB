@@ -34,7 +34,7 @@ PLACE = {
  "Q1":(40.5,22.3,180), "R17":(44.6,24.2,180), "R18":(37,19.2,0), "C10":(36,21.8,180), "D3":(31.5,23.5,180), "R19":(32,21.4,0), "R20":(32,19.2,180), "R23":(26,18.4,90), "R24":(20.5,18.8,90), "LED2":(20.5,22.6,90),
  # trip outputs
  "C13":(37.5,13.4,0), "D5":(37.8,16,0), "R25":(41.8,13.4,0), "Q2":(46.2,14.6,180), "R26":(42.2,15.8,0), "R27":(44.4,19,0), "R28":(48.4,19,0),
- "U7":(14.6,14,180), "R36":(10.8,10,0), "R29":(17,10.3,0),
+ "U7":(14.6,14,180), "R36":(10.8,10,0), "Q3":(10.4,5.6,0), "R37":(10.4,2,0), "R38":(15.6,2,0), "R39":(15.6,5.4,0), "R29":(17,10.3,0),
 }
 def netlist(p):
     st = [[]]
@@ -98,6 +98,10 @@ if mode == "place":
     M = P.ToMM; bx = lambda b: (M(b.GetLeft())-OX, M(b.GetTop())-OY, M(b.GetRight())-OX, M(b.GetBottom())-OY)
     pads = [(p, bx(p.GetBoundingBox())) for f in bd.GetFootprints() for p in f.Pads()]
     vias = [(M(t.GetPosition().x)-OX, M(t.GetPosition().y)-OY) for t in bd.GetTracks()]; runs = []
+    # the 12 V / USB feed from both diodes to the converter, laid by hand so it stays wide and short
+    for a, b in (((27.8,59.7),(27.6,57.6)), ((27.6,57.6),(27.6,52.6)), ((27.6,52.6),(29.7,52.6)), ((27.6,52.6),(25.5,50.8))):
+        t = P.PCB_TRACK(bd); t.SetStart(V(*a)); t.SetEnd(V(*b)); t.SetWidth(mm(1)); t.SetLayer(F); t.SetNet(bd.FindNet("VIN")); bd.Add(t)
+        runs += [(a[0]+(b[0]-a[0])*k/10+d, a[1]+(b[1]-a[1])*k/10) for k in range(11) for d in (-.3, 0, .3)]
     gap = lambda q, r: math.hypot(max(r[0]-q[0], 0, q[0]-r[2]), max(r[1]-q[1], 0, q[1]-r[3])); miss = []
     for p, r in pads:
         net = p.GetNetname(); ref = p.GetParentFootprint().GetReference()
@@ -134,7 +138,7 @@ else:
         for j in range(1, 10):
             for ddx, ddy in ((0,0),(1,0),(0,1),(-1,0),(0,-1),(1.5,1.5),(-1.5,-1.5)):
                 p = (i*7-.5+ddx, j*7+ddy)
-                if not (1.5 < p[0] < W-1.5 and 1.5 < p[1] < H-1.5) or (45 < p[0] < 79 and p[1] < 7.6) or any(math.hypot(p[0]-x, p[1]-y) < 4.2 for x in (4,86) for y in (4,66)): continue
+                if not (1.5 < p[0] < W-1.5 and 1.5 < p[1] < H-1.5) or (45 < p[0] < 79 and p[1] < 7.6) or (p[0] < 14 and 18.6 < p[1] < 26.4) or any(math.hypot(p[0]-x, p[1]-y) < 4.2 for x in (4,86) for y in (4,66)): continue
                 if any(b[0]-.3 < p[0] < b[2]+.3 and b[1]-.3 < p[1] < b[3]+.3 for b, _ in cu) or any(far(p, a, b) < r+.6 for a, b, r in segs): continue
                 via(bd, "GND", *p); n += 1; break
     # part labels: nearest free spot beside each part
@@ -147,7 +151,8 @@ else:
         e = P.PCB_TEXT(bd); e.SetText(s); e.SetPosition(V(x, y)); e.SetLayer(layer); e.SetTextSize(P.VECTOR2I(mm(size), mm(size))); e.SetTextThickness(mm(size*.15)); e.SetTextAngle(ANG(rot)); bd.Add(e); busy.append(box(e.GetBoundingBox(), .1)) if layer == P.F_SilkS else e.SetMirrored(True)
     for i, s in enumerate(("OptoEn", "FFStr", "Data", "FFClk", "+5V", "GND")): text(s, 9.8, 28+i*2.54, .9)
     for i, s in enumerate(("A", "GND", "B", "GND", "Btn")): text(s, 11, 49+i*2.54, .9)
-    text("MAIN BOARD", 5, 34.35, 1, 90); text("KNOB", 7.6, 54.08, 1, 90); text("HV SHUTDOWN", 7.5, 19.9, .8); text("SHDN", 3.9, 12.73, .8); text("GND", 4.2, 15.27, .8); text("LOW VOLTAGE ONLY", 8.4, 21.4, .8)
+    text("MAIN BOARD", 5, 34.35, 1, 90); text("KNOB", 7.6, 54.08, 1, 90); text("6100", 4, 11.46, .9); text("GND", 4, 14, .9); text("6300", 4, 16.54, .9)
+    for i, s in enumerate(("HV SUPPLY SHDN:", "6100 = NCH6100HV", "6300 = NCH6300HV", "USE ONE, NOT BOTH")): text(s, 7.6, 19.6+i*1.45, .8); text("LOW VOLTAGE ONLY", 7.6, 25.4, .8)
     text("12V IN", 14.2, 65.7, 1); text("+", 28.9, 65.7, 1.3); text("-", 19.2, 65.7, 1.3)
     text("RESET", 82, 24.4, .9); text("BOOT", 82, 32.4, .9); text("USB", 45.6, 67.5, .9); text("TRIPPED", 20.5, 25, .8)
     text("NIXIE ESP32-S3 REV A", 58, 45.6, 1.2)

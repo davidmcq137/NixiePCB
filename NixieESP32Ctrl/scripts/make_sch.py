@@ -95,7 +95,7 @@ def part(name, ref, val, x, y, nets, rot=0, stub=2.54, bom=True, dy=None):
     if len(ps) > 3 and lid[:4] == "jlc:":   # clear the drawn body, not just the pins
         for a in re.findall(r'\(rectangle\s*\(start \S+ (\S+)\)\s*\(end \S+ (\S+)\)', BL[name]): ys = ys + [y-float(v) for v in a]
     small = len(ps) <= 2; vert = small and len(ps) == 2 and abs(ps["1"][0]-ps["2"][0]) < .1 if "1" in ps and len(ps) == 2 else False
-    if name in ("B2B-XH-A", "PZ254V-11-02P"): ra, va, vj = (x+8, y-1.3), (x+8, y+1.3), "left"
+    if name in ("B2B-XH-A", "PZ254V-11-03P_C2937625"): ra, va, vj = (x+8, y-1.3), (x+8, y+1.3), "left"
     elif vert: ra, va, vj = (x+2.8, y-1.3), (x+2.8, y+1.3), "left"
     elif len(ps) == 3: ra, va, vj = (x+7, y-1.3), (x+7, y+1.3), "left"
     else:
@@ -186,8 +186,8 @@ capn("C13", "1uF", 436, 32, "WD_TRIP", "RST_EDGE"); dio("1N4148W_C81598", "D5", 
 part("MMBT3904-C20526", "Q2", "MMBT3904", 504, 40, by_name("MMBT3904-C20526", {"B":"RST_B","E":"GND","C":"EN"}))
 res("R27", "10k", 440, 76, "WD_TRIP", "TRIP_SENSE", True); res("R28", "15k", 474, 84, "TRIP_SENSE", "GND")
 res("R29", "1k", 548, 28, "+5V_NIXIE", "HV_LED_A", True); part("EL357N", "U7", "EL357N", 548, 46, {"1":"HV_LED_A","2":"WD_TRIP","3":"GND","4":"HV_SHDN"}, stub=5.08)
-part("PZ254V-11-02P", "J4", "HV Shutdown", 552, 70, {"1":"HV_SHDN","2":"GND"}, stub=5.08); res("R36", "10k", 516, 66, "+12V", "HV_SHDN")
-text("J4 goes to SHDN and GND on the 170 V supply (high = off).\\nU7 holds SHDN low while all is well. On a trip, or if the 5 V\\nfails, U7 lets go and R36 pulls SHDN up to 12 V.", 506, 84)
+part("PZ254V-11-03P_C2937625", "J4", "HV Shutdown", 552, 68, {"1":"HV_SHDN","2":"GND","3":"HV_ON"}, stub=5.08); res("R36", "10k", 516, 66, "+12V", "HV_SHDN")
+text("J4 to the 170 V supply's SHDN: pin 1 for an NCH6100HV (high = off),\\npin 3 for an NCH6300HV (high = on), never both. U7 conducts while\\nall is well. A trip or loss of the 5 V stops it: both supplies go off.", 492, 84)
 
 # Clock and knob
 box(416, 104, 586, 172, "Real-time clock")
@@ -201,7 +201,11 @@ box(480, 230, 586, 288, "Sensor connector")
 part("SM04B-SRSS-TB", "J5", "STEMMA QT", 516, 254, {"1":"GND","2":"+3V3","3":"SDA","4":"SCL","5":"GND","6":"GND"}, 90, stub=5.08, dy=5)
 cap("C15", "100nF", 560, 252, "+3V3")
 text("Qwiic / STEMMA QT, 3.3 V I2C, shared with the clock chip.\\nFor a BME280 or similar on a short cable outside the case.", 484, 276)
-for i in range(4): part("ct:MountingHole", f"H{i+1}", "M3", 430+i*14, 240, {}, bom=False)
+for i in range(4): part("ct:MountingHole", f"H{i+1}", "M3", 312+i*14, 172, {}, bom=False)
+box(416, 230, 476, 288, "NCH6300HV output")
+res("R37", "10k", 433, 246, "HV_SHDN", "HV_ON_B", True)
+part("SS8550_C8542", "Q3", "SS8550", 440, 264, by_name("SS8550_C8542", {"B":"HV_ON_B","E":"+12V","C":"HV_ON_C"}))
+res("R39", "1k", 440, 282, "HV_ON_C", "HV_ON", True); res("R38", "10k", 466, 262, "HV_ON", "GND")
 
 L = [(BL if l[:3] == "jlc" else CT)[l.split(":", 1)[1]].replace(f'(symbol "{l.split(":", 1)[1]}"', f'(symbol "{l}"', 1) for l in sorted(used)]
 open(PROJ+".kicad_sch", "w").write(f'(kicad_sch\n\t(version 20250114)\n\t(generator "make_sch")\n\t(generator_version "9.0")\n\t(uuid "{ROOT}")\n\t(paper "User" 612 346)\n'
