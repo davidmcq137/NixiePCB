@@ -1,0 +1,2 @@
+# Large 3D models the board does not use; easyeda2kicad recreates them
+lib/jlc.3dshapes/*.step
